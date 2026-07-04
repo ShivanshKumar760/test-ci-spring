@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: springboot-api
+  namespace: default
+  labels:
+    app: springboot-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: springboot-api
+  template:
+    metadata:
+      labels:
+        app: springboot-api
+    spec:
+      containers:
+      - name: springboot-api
+        image: springboot-api:latest        
+        imagePullPolicy: IfNotPresent
+        ports:
+          - containerPort: 8080
+            name: http
+        envFrom:
+          - configMapRef:
+              name: springboot-api-config
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "256Mi"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        
+        # FIRST PRIORITY: Protects the app while Spring Boot boots up 
+        startupProbe:
+          httpGet:
+            path: /users/health
+            port: 8080
+          failureThreshold: 15
+          periodSeconds: 5
+
+        # SECOND PRIORITY: Only runs AFTER startupProbe finishes successfully
+        readinessProbe:
+          httpGet:
+            path: /users/health
+            port: 8080
+          initialDelaySeconds: 0 # Not needed because startupProbe handles the waiting
+          periodSeconds: 10
+          failureThreshold: 3
+        
+        # THIRD PRIORITY: Only runs AFTER startupProbe finishes successfully
+        livenessProbe:
+          httpGet:
+            path: /users/health
+            port: 8080
+          initialDelaySeconds: 0 # Not needed because startupProbe handles the waiting
+          periodSeconds: 15
+          failureThreshold: 3
